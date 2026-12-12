@@ -4,7 +4,7 @@
   /* ---------- Config ---------- */
   const BGS = [
     'itec_bg.png', 'itec_bg2.png', 'itec_bg3.png', 'itec_bg4.png', 'itec_bg5.png', 'itec_bg6.png',
-    'itec_bg7.png', 'itec_bg9.png', 'itec_bg10.png'
+    'itec_bg7.png', 'itec_bg9.png', 'itec_bg10.png', 'itec_bg14.png', 'itec_bg15.png'
   ].map((f) => 'img/backgrounds/' + f);
 
   // Imagens brancas sobre azul: viram "mapa de gradiente" (preto e branco -> 2 cores escolhidas)
@@ -48,6 +48,15 @@
     giro: POS_LOGO
   };
 
+  // Mascotes (imagens transparentes): camada própria, empilha com a marca ITEC
+  const MASCOTS = [
+    ['none', 'Sem mascote', null],
+    ['iteca', 'Iteca', 'img/logos/iteca.webp'],
+    ['iteco', 'Iteco', 'img/logos/iteco.webp'],
+    ['both', 'Iteco e Iteca', 'img/logos/iteco_iteca.png']
+  ];
+  const MASCOT_POS = [['corners', 'Nos cantos'], ['left', 'Centro, esquerda'], ['right', 'Centro, direita']];
+
   const CORNERS = [['tl', 'Sup. esquerdo'], ['tr', 'Sup. direito'], ['bl', 'Inf. esquerdo'], ['br', 'Inf. direito']];
 
   // Padrões gerados por código (usam Cor 1 e Cor 2; 'two' = usa as duas cores)
@@ -89,6 +98,10 @@
     pos: 'corners',
     corners: { tl: false, tr: false, bl: true, br: true },
     opacity: 0.18,
+    mascot: 'none',
+    mascotPos: 'corners',
+    mascotCorners: { tl: false, tr: true, bl: false, br: true },
+    mascotScale: 1, // 1x a 3x
     text: '',
     textColor: '#E9AC63',
     textScale: 1
@@ -155,6 +168,29 @@
     }
     out.push({ x, y, w, h, alpha: s.opacity });
     return out;
+  }
+
+  // Mascote: 1x = 18% da altura nos cantos / 30% no centro; escala até 3x.
+  function mascotRects(s, aspect, W, H) {
+    if (s.mascot === 'none') return [];
+    const k = s.mascotScale;
+    if (s.mascotPos === 'corners') {
+      const m = H * 0.04;
+      const h = H * 0.18 * k, w = h * aspect;
+      const c = s.mascotCorners, out = [];
+      if (c.tl) out.push({ x: m, y: m, w, h });
+      if (c.tr) out.push({ x: W - m - w, y: m, w, h });
+      if (c.bl) out.push({ x: m, y: H - m - h, w, h });
+      if (c.br) out.push({ x: W - m - w, y: H - m - h, w, h });
+      return out;
+    }
+    const h = H * 0.3 * k, w = h * aspect, gap = W * 0.03;
+    return [{ x: s.mascotPos === 'left' ? gap : W - gap - w, y: (H - h) / 2, w, h }];
+  }
+
+  function getMascotImg() {
+    const m = MASCOTS.find((x) => x[0] === state.mascot);
+    return m && m[2] ? loadImg(m[2]) : Promise.resolve(null);
   }
 
   /* ---------- Fundos gerados ---------- */
@@ -367,11 +403,15 @@
   }
 
   /* ---------- Drawing ---------- */
-  function drawBase(ctx, W, H, bgImg, markImg) {
+  function drawBase(ctx, W, H, bgImg, markImg, mascotImg) {
     ctx.clearRect(0, 0, W, H);
     if (state.bgType === 'gen') drawGenerated(ctx, W, H, state.gen, state.bgA, state.bgB);
     else if (state.bgType === 'map') drawMapped(ctx, W, H, bgImg);
     else ctx.drawImage(bgImg, 0, 0, W, H);
+    if (mascotImg) {
+      const aspect = mascotImg.naturalWidth / mascotImg.naturalHeight;
+      for (const r of mascotRects(state, aspect, W, H)) ctx.drawImage(mascotImg, r.x, r.y, r.w, r.h);
+    }
     if (markImg && state.kind !== 'none' && state.kind !== 'giro') {
       const aspect = markImg.naturalWidth / markImg.naturalHeight;
       for (const r of markRects(state, aspect, W, H)) {
@@ -410,15 +450,16 @@
     try { await document.fonts.load('40px Pavilion'); } catch (_) { /* usa fallback */ }
 
     const needsMark = state.kind !== 'none';
-    const [bgImg, markImg] = await Promise.all([
+    const [bgImg, markImg, mascotImg] = await Promise.all([
       getBgImg(),
-      needsMark ? loadImg(markSrc(state.kind, state.color)) : Promise.resolve(null)
-    ]).catch((e) => { console.error(e); return [null, null]; });
+      needsMark ? loadImg(markSrc(state.kind, state.color)) : Promise.resolve(null),
+      getMascotImg()
+    ]).catch((e) => { console.error(e); return [null, null, null]; });
     if (my !== token || (state.bgType !== 'gen' && !bgImg)) return;
 
     const W = baseCanvas.width, H = baseCanvas.height;
     const drawable = markImg && state.color === 'custom' ? tint(markImg, state.customHex) : markImg;
-    drawBase(baseCanvas.getContext('2d'), W, H, bgImg, drawable);
+    drawBase(baseCanvas.getContext('2d'), W, H, bgImg, drawable, mascotImg);
     drawText(textCanvas.getContext('2d'), textCanvas.width, textCanvas.height);
 
     giroLayer.replaceChildren();
@@ -754,6 +795,46 @@
     });
   }
 
+  function buildMascot() {
+    radioGroup($('mascotChips'), MASCOTS.map(([id, label]) => [id, label]), () => state.mascot, (id) => {
+      state.mascot = id;
+      syncMascotUI();
+      renderPreview();
+    });
+    radioGroup($('mascotPosChips'), MASCOT_POS, () => state.mascotPos, (id) => {
+      state.mascotPos = id;
+      syncMascotUI();
+      renderPreview();
+    });
+    const box = $('mascotCornerChips');
+    box.replaceChildren();
+    CORNERS.forEach(([id, label]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = label;
+      b.setAttribute('aria-pressed', String(state.mascotCorners[id]));
+      b.addEventListener('click', () => {
+        state.mascotCorners[id] = !state.mascotCorners[id];
+        b.setAttribute('aria-pressed', String(state.mascotCorners[id]));
+        renderPreview();
+      });
+      box.appendChild(b);
+    });
+    $('mascotScale').addEventListener('input', (e) => {
+      state.mascotScale = e.target.value / 100;
+      $('mascotScaleOut').textContent = state.mascotScale.toFixed(1).replace(/\.0$/, '') + 'x';
+      renderPreview();
+    });
+    syncMascotUI();
+  }
+
+  function syncMascotUI() {
+    const none = state.mascot === 'none';
+    $('mascotOptions').hidden = none;
+    $('mascotCornerField').hidden = none || state.mascotPos !== 'corners';
+  }
+
   function syncMarkUI(skipRebuildPos) {
     const none = state.kind === 'none';
     $('markOptions').hidden = none;
@@ -770,6 +851,7 @@
   syncBgUI();
   buildKinds();
   buildCorners();
+  buildMascot();
   buildMarkColors();
   const onBgColor = () => { refreshGenThumbs(); renderPreview(); };
   hexPicker($('bgAChips'), BG_PALETTE, () => state.bgA, (h) => { state.bgA = h; onBgColor(); });
@@ -832,11 +914,12 @@
       const bgImg = await getBgImg();
       const markImg = state.kind === 'none' ? null : await loadImg(markSrc(state.kind, state.color));
       const drawable = markImg && state.color === 'custom' ? tint(markImg, state.customHex) : markImg;
+      const mascotImg = await getMascotImg();
       const W = 1920, H = 1080;
       const c = document.createElement('canvas');
       c.width = W; c.height = H;
       const ctx = c.getContext('2d');
-      drawBase(ctx, W, H, bgImg, drawable);
+      drawBase(ctx, W, H, bgImg, drawable, mascotImg);
       if (state.kind === 'giro' && markImg) {
         drawGiroStatic(ctx, W, H, drawable, markImg.naturalWidth / markImg.naturalHeight);
       }
@@ -969,7 +1052,7 @@
       const bgImg = await getBgImg();
       const baseC = document.createElement('canvas');
       baseC.width = W; baseC.height = H;
-      drawBase(baseC.getContext('2d'), W, H, bgImg, null);
+      drawBase(baseC.getContext('2d'), W, H, bgImg, null, await getMascotImg());
       const textC = document.createElement('canvas');
       textC.width = W; textC.height = H;
       drawText(textC.getContext('2d'), W, H);

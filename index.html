@@ -130,7 +130,30 @@
       </div>
 
       <div class="card">
-        <h3><span class="num">3</span> Seu nome</h3>
+        <h3><span class="num">3</span> Mascote</h3>
+        <div class="field">
+          <span class="label">Qual</span>
+          <div class="chips" id="mascotChips" role="radiogroup" aria-label="Mascote"></div>
+          <p class="hint">Fica numa camada própria: dá para usar junto com a marca ITEC.</p>
+        </div>
+        <div id="mascotOptions" hidden>
+          <div class="field">
+            <span class="label">Posição</span>
+            <div class="chips" id="mascotPosChips" role="radiogroup" aria-label="Posição do mascote"></div>
+          </div>
+          <div class="field" id="mascotCornerField">
+            <span class="label">Quais cantos</span>
+            <div class="chips" id="mascotCornerChips"></div>
+          </div>
+          <div class="field">
+            <label class="label" for="mascotScale">Tamanho <output id="mascotScaleOut">1x</output></label>
+            <input type="range" id="mascotScale" min="100" max="300" step="10" value="100">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3><span class="num">4</span> Seu nome</h3>
         <div class="field">
           <label class="label" for="nameText">Texto no canto superior esquerdo</label>
           <input type="text" id="nameText" maxlength="40" placeholder="Fulano de Tal" autocomplete="off">

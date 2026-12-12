@@ -254,7 +254,7 @@ h1, h2, h3 {
 .label { display: block; font-size: 13px; font-weight: 600; color: var(--text-dim); margin-bottom: 8px; }
 .label output { font-weight: 400; margin-left: 6px; }
 
-.field[hidden], #markOptions[hidden] { display: none; }
+.field[hidden], #markOptions[hidden], #mascotOptions[hidden] { display: none; }
 
 input[type="text"] {
   width: 100%; min-height: 44px; padding: 8px 12px;
