@@ -104,7 +104,9 @@
     mascotScale: 1, // 1x a 3x
     text: '',
     textColor: '#E9AC63',
-    textScale: 1
+    textScale: 1,
+    outlineOn: false,
+    outlineColor: '#003237'
   };
 
   /* ---------- Elements ---------- */
@@ -440,6 +442,14 @@
     ctx.textAlign = 'left';
     ctx.fillStyle = state.textColor;
     if ('letterSpacing' in ctx) ctx.letterSpacing = `${(-0.012 * size).toFixed(2)}px`;
+    if (state.outlineOn) {
+      // o traço é centrado na borda: desenhado antes do preenchimento, só a metade de fora aparece
+      ctx.strokeStyle = state.outlineColor;
+      ctx.lineWidth = size * 0.16;
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+      ctx.strokeText(t, W * 0.0146, H * 0.013);
+    }
     ctx.fillText(t, W * 0.0146, H * 0.013);
   }
 
@@ -865,6 +875,24 @@
     $('opacityOut').textContent = e.target.value + '%';
     renderPreview();
   });
+  const syncOutline = hexPicker($('outlineChips'), [...TEXT_COLORS.map((c) => c.hex), '#FFFFFF', '#000000'], () => state.outlineColor, (h) => {
+    state.outlineColor = h;
+    state.outlineOn = true;
+    syncOutlineUI();
+    renderPreview();
+  });
+  function syncOutlineUI() {
+    $('outlineNone').setAttribute('aria-pressed', String(!state.outlineOn));
+    $('outlineChips').classList.toggle('is-off', !state.outlineOn);
+    syncOutline();
+  }
+  $('outlineNone').addEventListener('click', () => {
+    state.outlineOn = !state.outlineOn;
+    syncOutlineUI();
+    renderPreview();
+  });
+  syncOutlineUI();
+
   $('textSize').addEventListener('input', (e) => {
     state.textScale = e.target.value / 100;
     $('textSizeOut').textContent = e.target.value + '%';
